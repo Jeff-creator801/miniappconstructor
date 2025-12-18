@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Admin Panel</title>
+    <style>
+        *{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+        body{margin:0;background:#0f0f0f;color:#fff;padding:20px}
+        h1{color:#00ff88;text-align:center;margin:0 0 20px;font-weight:600}
+        .order{background:#1c1c1e;border-radius:16px;padding:18px;margin:12px 0;box-shadow:0 4px 20px rgba(0,255,136,.1)}
+        .label{color:#8e8e93;font-size:14px}
+        .val{margin:4px 0 12px;font-size:16px}
+        textarea{width:100%;min-height:120px;padding:12px;border-radius:12px;border:1px solid #3a3a3c;background:#2c2c2e;color:#fff;font-size:15px;resize:vertical}
+        button{width:100%;padding:14px;border:none;border-radius:12px;background:#00ff88;color:#0f0f0f;font-size:16px;font-weight:700;margin-top:10px;cursor:pointer}
+        .access{color:#ff5f58;text-align:center;margin-top:40vh;font-size:20px}
+    </style>
+</head>
+<body>
+<h1>🔐 Admin Panel</h1>
+<div id="list">Загрузка...</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+<script>
+const cfg={
+    apiKey:"AIzaSyAP9jek87f8VFIsnSRN8x_tawzX8WLucTg",
+    authDomain:"lottery-telegrambot.firebaseapp.com",
+    databaseURL:"https://lottery-telegrambot-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId:"lottery-telegrambot",
+    storageBucket:"lottery-telegrambot.firebasestorage.app",
+    messagingSenderId:"307733341130",
+    appId:"1:307733341130:web:06f4077f19de6c22a9e533"
+};
+firebase.initializeApp(cfg);
+const db=firebase.database();
+const ADMIN=6610984991;
+
+if(!Telegram?.WebApp?.initDataUnsafe?.user||Telegram.WebApp.initDataUnsafe.user.id!=ADMIN){
+    document.body.innerHTML='<div class="access">🚫 Доступ запрещён</div>';throw 0;
+}
+
+function load(){
+    db.ref('orders').orderByChild('st').equalTo('paid').on('value',s=>{
+        const box=document.getElementById('list');
+        box.innerHTML='';
+        s.forEach(ch=>{
+            const o=ch.val(),id=ch.key;
+            const d=document.createElement('div');d.className='order';
+            d.innerHTML=`
+                <div class="label">ID</div><div class="val">${id}</div>
+                <div class="label">Пользователь</div><div class="val">@${o.uname||o.uid}</div>
+                <div class="label">Категория / цена</div><div class="val">${o.cat} · ${o.price} TON</div>
+                <div class="label">Описание</div><div class="val">${o.desc}</div>
+                <textarea id="c${id}" placeholder="Вставь код и инструкции"></textarea>
+                <button onclick="send('${id}')">📤 Отправить клиенту</button>`;
+            box.appendChild(d);
+        });
+    });
+}
+async function send(id){
+    const code=document.getElementById('c'+id).value.trim();
+    if(!code){alert('Вставь код');return;}
+    await db.ref('orders/'+id).update({st:'ready_to_send',code});
+    alert('✅ Отправлено!');
+}
+load();
+</script>
+</body>
+</html>
