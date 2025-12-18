@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Mini App Constructor</title>
+    <style>
+        *{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+        body{margin:0;background:#0f0f0f;color:#fff;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+        .card{background:#1c1c1e;border-radius:20px;padding:30px;width:100%;max-width:400px;box-shadow:0 12px 40px rgba(0,255,136,.15)}
+        h2{color:#00ff88;text-align:center;margin:0 0 20px;font-weight:600}
+        select,textarea{width:100%;padding:14px 16px;border-radius:12px;border:1px solid #3a3a3c;background:#2c2c2e;color:#fff;font-size:16px;margin-bottom:15px}
+        textarea{resize:vertical;min-height:100px}
+        .price{font-size:28px;text-align:center;margin:15px 0;color:#00ff88;font-weight:700}
+        button{width:100%;padding:16px;border:none;border-radius:12px;background:#00ff88;color:#0f0f0f;font-size:17px;font-weight:700;cursor:pointer;transition:.2s}
+        button:active{transform:scale(.97)}
+        .hidden{display:none}
+    </style>
+</head>
+<body>
+<div class="card">
+    <h2>🚀 Создай мини-приложение</h2>
+    <select id="cat" onchange="up()">
+        <option value="">Выбери категорию</option>
+        <option value="game">🎮 Игра (0.5 TON)</option>
+        <option value="calc">🧮 Калькулятор (0.3 TON)</option>
+        <option value="site">🌐 Сайт (1 TON)</option>
+    </select>
+    <textarea id="desc" placeholder="Опиши, что хочешь получить..."></textarea>
+    <div class="price" id="pr">Выбери категорию</div>
+    <button onclick="go()">💳 Перейти к оплате</button>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+<script>
+const firebaseConfig = {
+    apiKey:"AIzaSyAP9jek87f8VFIsnSRN8x_tawzX8WLucTg",
+    authDomain:"lottery-telegrambot.firebaseapp.com",
+    databaseURL:"https://lottery-telegrambot-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId:"lottery-telegrambot",
+    storageBucket:"lottery-telegrambot.firebasestorage.app",
+    messagingSenderId:"307733341130",
+    appId:"1:307733341130:web:06f4077f19de6c22a9e533"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+const prices={game:0.5,calc:0.3,site:1};
+function up(){
+    const c=document.getElementById('cat').value;
+    document.getElementById('pr').textContent=c?prices[c]+' TON':'Выбери категорию';
+}
+async function go(){
+    const cat=document.getElementById('cat').value;
+    const desc=document.getElementById('desc').value;
+    if(!cat||!desc){alert('❌ Заполни все поля');return;}
+    if(!Telegram?.WebApp?.initDataUnsafe?.user){alert('⚠️ Открой в Telegram');return;}
+    const user=Telegram.WebApp.initDataUnsafe.user;
+    const id=Date.now().toString();
+    const data={uid:user.id,uname:user.username||'noname',cat,desc,price:prices[cat],st:'unpaid',ts:id};
+    await db.ref('orders/'+id).set(data);
+    const inv=await fetch('https://testnet-pay.crypt.bot/api/createInvoice',{
+        method:'POST',
+        headers:{'Crypto-Pay-API-Token':'51824:AAi0cWYeNFz3E1ohTf40Kik2BuTI0BU3mhg','Content-Type':'application/json'},
+        body:JSON.stringify({asset:'TON',amount:prices[cat].toString(),description:`Заказ #${id}`,hidden_message:id,paid_btn_name:'return',paid_btn_url:'https://jeff-creator801.github.io/miniappconstructor/',payload:JSON.stringify({id})})
+    }).then(r=>r.json());
+    if(inv.ok){db.ref('orders/'+id).update({invId:inv.result.invoice_id});Telegram.WebApp.openLink(inv.result.pay_url)}
+    else{alert('Ошибка создания счёта')}
+}
+</script>
+</body>
+</html>
